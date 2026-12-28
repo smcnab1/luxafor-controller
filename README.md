@@ -1,8 +1,8 @@
 # Luxafor Controller
 
-Change your Luxafor light from Raycast. Set a color, blink the light or switch it off, with quick controls in the menu bar.
+Change your Luxafor light from Raycast. Set a color, blink the light or switch it off, with quick controls in the macOS menu bar.
 
-[Install from the Raycast Store](https://www.raycast.com/smcnab1/luxafor-controller) · macOS
+[Install from the Raycast Store](https://www.raycast.com/smcnab1/luxafor-controller)
 
 ![Color controls and request history in Raycast](media/controller.jpg)
 
@@ -56,17 +56,17 @@ If the light does not change, check the User ID, device connection and Webhook m
 
 **Send Red Test…** asks for confirmation. Cancel sends nothing; confirming sends red once and does not restore the previous color. Closing a command cannot undo a request already sent.
 
-For menu bar controls, enable **Luxafor Menu Bar** in Raycast's extension settings. See [setup and troubleshooting](SETUP.md) for more detail, or [report a bug or request a feature](https://github.com/smcnab1/luxafor-controller/issues). Keep your User ID out of issue reports and screenshots.
+On macOS, enable **Luxafor Menu Bar** in Raycast's extension settings for menu bar controls. See [setup and troubleshooting](SETUP.md) for more detail, or [report a bug or request a feature](https://github.com/smcnab1/luxafor-controller/issues). Keep your User ID out of issue reports and screenshots.
 
 ## Compatibility and privacy
 
-This extension supports macOS. Device compatibility depends on the Luxafor companion software and Webhook support; real-device and upgrade checks for this update remain unverified.
+The control and history commands support macOS and Windows. The menu bar command is available on macOS. On Windows, sending light commands requires Windows PowerShell to coordinate concurrent requests. Device compatibility depends on the Luxafor companion software and Webhook support.
 
 Your User ID is masked in preferences and sent only in the HTTPS request body to the selected Luxafor host. Redirects are refused. Raw request bodies, responses and errors are not logged or exported. No analytics or AI tools are included. Existing preference keys and the original storage record are retained; old online/offline flags are not treated as device telemetry.
 
 ## Development
 
-Use macOS, Raycast, npm and Node.js 26.12.1 (`.nvmrc`). The CLI requires Node.js 22.22.2 or newer.
+Use Raycast, npm and Node.js 26.12.1 (`.nvmrc`). The CLI requires Node.js 22.22.2 or newer.
 
 ```bash
 npm ci --ignore-scripts
