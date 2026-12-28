@@ -9,10 +9,9 @@ import { describe, expect, it } from "vitest";
 import { requestGuard } from "../src/request-guard";
 import { BusyError } from "../src/luxafor-service";
 
-// Kernel locking is a macOS requirement. Portable tests do not qualify it.
-describe.skipIf(process.platform !== "darwin")("native command guard", () => {
+describe.skipIf(!["darwin", "win32"].includes(process.platform))("native command guard", () => {
   it("serializes independent guards and permits a later request after release", async () => {
-    const path = await mkdtemp(join(tmpdir(), "luxafor-test-"));
+    const path = await mkdtemp(join(tmpdir(), "Luxafor's guard test-"));
     try {
       const release = await requestGuard(path)(() => undefined);
       try {
@@ -39,7 +38,7 @@ describe.skipIf(process.platform !== "darwin")("native command guard", () => {
       await rm(path, { recursive: true, force: true });
     }
   });
-  it("an independent process cannot acquire a held guard", async () => {
+  it.skipIf(process.platform !== "darwin")("macOS lockf cannot acquire a held guard", async () => {
     const path = await mkdtemp(join(tmpdir(), "luxafor-test-"));
     const release = await requestGuard(path)(() => undefined);
     try {
@@ -58,20 +57,23 @@ describe.skipIf(process.platform !== "darwin")("native command guard", () => {
       await rm(path, { recursive: true, force: true });
     }
   });
-  it("never steals a live lock just because its timestamp is old", async () => {
-    const path = await mkdtemp(join(tmpdir(), "luxafor-test-"));
-    const release = await requestGuard(path)(() => undefined);
-    try {
-      const old = new Date(Date.now() - 60_000);
-      for (const name of await readdir(path)) await utimes(join(path, name), old, old);
-      await expect(requestGuard(path)(() => undefined)).rejects.toBeInstanceOf(BusyError);
-    } finally {
-      await release();
-      await rm(path, { recursive: true, force: true });
-    }
-  });
-  it("recovers after a killed command and keeps a suspended owner exclusive", async () => {
-    const path = await mkdtemp(join(tmpdir(), "luxafor-test-"));
+  it.skipIf(process.platform !== "darwin")(
+    "never steals a live macOS lock just because its timestamp is old",
+    async () => {
+      const path = await mkdtemp(join(tmpdir(), "luxafor-test-"));
+      const release = await requestGuard(path)(() => undefined);
+      try {
+        const old = new Date(Date.now() - 60_000);
+        for (const name of await readdir(path)) await utimes(join(path, name), old, old);
+        await expect(requestGuard(path)(() => undefined)).rejects.toBeInstanceOf(BusyError);
+      } finally {
+        await release();
+        await rm(path, { recursive: true, force: true });
+      }
+    },
+  );
+  it("recovers after a killed command and keeps a live owner exclusive", async () => {
+    const path = await mkdtemp(join(tmpdir(), "Luxafor's process test-"));
     const compiled = await build({
       entryPoints: ["src/request-guard.ts"],
       bundle: true,
@@ -93,8 +95,13 @@ describe.skipIf(process.platform !== "darwin")("native command guard", () => {
       { stdio: ["ignore", "pipe", "ignore"] },
     );
     try {
-      await once(child.stdout, "data");
-      child.kill("SIGSTOP");
+      await Promise.race([
+        once(child.stdout, "data"),
+        once(child, "exit").then(([code]) => {
+          throw new Error(`Guard owner exited before acquiring the lock (${code})`);
+        }),
+      ]);
+      if (process.platform === "darwin") child.kill("SIGSTOP");
       await expect(requestGuard(path)(() => undefined)).rejects.toBeInstanceOf(BusyError);
       child.kill("SIGKILL");
       await once(child, "exit");
@@ -111,7 +118,10 @@ describe.skipIf(process.platform !== "darwin")("native command guard", () => {
       expect(release).toBeTypeOf("function");
       await release!();
     } finally {
-      child.kill("SIGKILL");
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill("SIGKILL");
+        await once(child, "exit");
+      }
       await rm(path, { recursive: true, force: true });
     }
   });
