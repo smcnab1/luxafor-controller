@@ -70,6 +70,18 @@ beforeEach(() => {
 afterEach(async () => {
   if (tree) await act(async () => tree.unmount());
 });
+it("keeps Refresh unique within each control action panel", async () => {
+  await render(createElement(Control));
+  const panels = tree.root.findAllByType("ActionPanel" as never);
+  expect(panels.length).toBeGreaterThan(0);
+  for (const panel of panels) {
+    const bindings = panel.findAll((node) => typeof node.type === "string" && !!node.props.shortcut);
+    for (const binding of bindings) expect(binding.props.shortcut).toEqual({ key: "r" });
+    expect(bindings.length).toBeLessThanOrEqual(1);
+  }
+  expect(action("Refresh History").props.shortcut).toEqual({ key: "r" });
+});
+
 it("main view opens and refreshes without sending, and actual red-test action honours cancellation", async () => {
   await render(createElement(Control));
   expect(mocks.send).not.toHaveBeenCalled();
@@ -88,18 +100,31 @@ it("main view opens and refreshes without sending, and actual red-test action ho
   expect(mocks.send).toHaveBeenCalledTimes(1);
   expect(mocks.send.mock.calls[0][0]).toEqual({ kind: "solid", colour: "red" });
 });
-it("menu loads and refreshes without controls, and keeps non-colour status text", async () => {
-  await render(createElement(Menu));
-  const menu = tree.root.findByType("MenuBarExtra" as never);
-  expect(menu.props.isLoading).toBe(false);
-  expect(menu.props.tooltip).toContain("physical state unknown");
-  const refresh = tree.root
-    .findAllByType("MenuBarExtra.Item" as never)
-    .find((node) => node.props.title === "Refresh History")!;
-  await act(async () => {
-    await refresh.props.onAction();
-  });
-  expect(mocks.send).not.toHaveBeenCalled();
+it("menu skips Windows and refreshes local history on macOS without sending", async () => {
+  const platform = process.platform;
+  try {
+    Object.defineProperty(process, "platform", { value: "win32" });
+    await render(createElement(Menu));
+    expect(tree.toJSON()).toBeNull();
+    expect(mocks.read).not.toHaveBeenCalled();
+
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    await act(async () => {
+      tree.update(createElement(Menu));
+    });
+    const menu = tree.root.findByType("MenuBarExtra" as never);
+    expect(menu.props.isLoading).toBe(false);
+    expect(menu.props.tooltip).toContain("physical state unknown");
+    const refresh = tree.root
+      .findAllByType("MenuBarExtra.Item" as never)
+      .find((node) => node.props.title === "Refresh History")!;
+    await act(async () => {
+      await refresh.props.onAction();
+    });
+    expect(mocks.send).not.toHaveBeenCalled();
+  } finally {
+    Object.defineProperty(process, "platform", { value: platform });
+  }
 });
 it("custom form rejects invalid input without sending, then normalises short hex", async () => {
   await render(createElement(CustomColour));
