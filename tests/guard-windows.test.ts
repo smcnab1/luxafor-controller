@@ -22,11 +22,25 @@ it("passes the Windows guard path as data to the system PowerShell executable", 
   );
 });
 
-it("rejects a missing system directory before launching a helper", () => {
+it("uses system PowerShell when the worker omits SystemRoot", () => {
   vi.stubEnv("SystemRoot", undefined);
-  expect(() => spawnWindowsGuard("unused")).toThrow("Request guard unavailable");
-  expect(spawn).not.toHaveBeenCalled();
+  vi.stubEnv("PATH", "C:\\Users\\Public");
+  spawnWindowsGuard("guard");
+  expect(spawn).toHaveBeenCalledWith(
+    "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    expect.any(Array),
+    expect.objectContaining({ env: expect.objectContaining({ SystemRoot: "C:\\Windows" }) }),
+  );
 });
+
+it.each(["", "Windows", "C:Windows", "\\Windows", "\\\\host\\Windows", "C:\\Windows\\..\\Temp", "C:\\Users\\Public"])(
+  "rejects unsafe SystemRoot %s",
+  (root) => {
+    vi.stubEnv("SystemRoot", root);
+    expect(() => spawnWindowsGuard("unused")).toThrow("Request guard unavailable");
+    expect(spawn).not.toHaveBeenCalled();
+  },
+);
 
 it("waits for the Windows acknowledgement and releases via stdin", async () => {
   const original = Object.getOwnPropertyDescriptor(process, "platform")!;
