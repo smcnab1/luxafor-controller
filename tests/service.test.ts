@@ -222,7 +222,9 @@ describe("honest state, concurrency and cancellation", () => {
   it("an unavailable request guard blocks history writes and device requests", async () => {
     const f = fixture();
     vi.mocked(f.guard).mockRejectedValue(new Error("Request guard unavailable"));
-    expect(await f.service.send(red)).toEqual({ ok: false, reason: "storage", uncertain: false });
+    const result = await f.service.send(red);
+    expect(result).toEqual({ ok: false, reason: "guard", uncertain: false });
+    expect(resultMessage(result)).toBe("Could not acquire the request lock. No request was sent.");
     expect(f.store.write).not.toHaveBeenCalled();
     expect(f.transport).not.toHaveBeenCalled();
   });
