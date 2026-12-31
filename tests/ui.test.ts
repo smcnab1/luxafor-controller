@@ -70,6 +70,18 @@ beforeEach(() => {
 afterEach(async () => {
   if (tree) await act(async () => tree.unmount());
 });
+it("keeps Refresh unique within each control action panel", async () => {
+  await render(createElement(Control));
+  const panels = tree.root.findAllByType("ActionPanel" as never);
+  expect(panels.length).toBeGreaterThan(0);
+  for (const panel of panels) {
+    const bindings = panel.findAll((node) => typeof node.type === "string" && !!node.props.shortcut);
+    for (const binding of bindings) expect(binding.props.shortcut).toEqual({ key: "r" });
+    expect(bindings.length).toBeLessThanOrEqual(1);
+  }
+  expect(action("Refresh History").props.shortcut).toEqual({ key: "r" });
+});
+
 it("main view opens and refreshes without sending, and actual red-test action honours cancellation", async () => {
   await render(createElement(Control));
   expect(mocks.send).not.toHaveBeenCalled();

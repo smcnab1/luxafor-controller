@@ -57,3 +57,22 @@ it("waits for the Windows acknowledgement and releases via stdin", async () => {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+it("refuses the request when Windows denies permission to launch PowerShell", async () => {
+  const original = Object.getOwnPropertyDescriptor(process, "platform")!;
+  const directory = await mkdtemp(join(tmpdir(), "luxafor guard denied-"));
+  try {
+    vi.stubEnv("SystemRoot", "C:\\Windows");
+    Object.defineProperty(process, "platform", { value: "win32" });
+    spawn.mockImplementationOnce(() => {
+      const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough() });
+      queueMicrotask(() => child.emit("error", Object.assign(new Error("Access denied"), { code: "EACCES" })));
+      return child;
+    });
+    await expect(requestGuard(directory)(vi.fn())).rejects.toThrow("Request guard unavailable");
+    expect(spawn).toHaveBeenCalledTimes(1);
+  } finally {
+    Object.defineProperty(process, "platform", original);
+    await rm(directory, { recursive: true, force: true });
+  }
+});
